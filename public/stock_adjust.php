@@ -4,7 +4,7 @@ require __DIR__ . '/../includes/bootstrap.php';
 
 /** @var mysqli $db */
 
-$user = require_login();
+$user = require_role('manager');
 
 $product = db_one($db, 'SELECT id, sku, name, stock FROM products WHERE id = ?', [(int) ($_REQUEST['id'] ?? 0)]);
 if ($product === null) {

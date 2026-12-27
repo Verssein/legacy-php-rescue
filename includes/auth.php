@@ -18,6 +18,17 @@ function require_login(): array
     return $user;
 }
 
+/** @return array{id: int, username: string, role: string} */
+function require_role(string $role): array
+{
+    $user = require_login();
+    if ($user['role'] !== $role) {
+        render_error(403, 'Your account is not allowed to do this.');
+    }
+
+    return $user;
+}
+
 function attempt_login(mysqli $db, string $username, string $password): bool
 {
     $row = db_one($db, 'SELECT id, username, password_hash, role FROM users WHERE username = ?', [$username]);
