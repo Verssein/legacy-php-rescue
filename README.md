@@ -13,6 +13,9 @@ was written for this repository in a deliberately old style. It is not taken fro
 | --- | --- |
 | ![Two identical orders](docs/screenshots/before-orders.png) | ![One order](docs/screenshots/after-orders.png) |
 
+Once the application could be trusted, it got a second user: an AI agent.
+[`mcp-server/`](mcp-server/README.md) lets one read stock and place orders, but only orders that a person has approved.
+
 ## What was wrong and what changed
 
 | Defect | Smallest change that fixes it | Red, then green |
@@ -55,6 +58,8 @@ flowchart LR
     P --> I["includes/*.php<br>functions"]
     I --> D[(MariaDB)]
     I -- "REST, Idempotency-Key" --> C["mock-provider<br>fictional carrier"]
+    G[AI agent] -- MCP --> M["mcp-server/<br>TypeScript"]
+    M -- "REST, scoped token" --> P
 ```
 
 - `public/` reads the request, checks permission and input, calls a function and prints HTML.
@@ -62,7 +67,7 @@ flowchart LR
 - `db/schema.sql` is the original schema. `db/migrations/` holds the changes made to it.
 - `tests/` sends real HTTP requests to the pages and checks a real MariaDB. Nothing inside the application is mocked.
 
-There is no framework, no router and no runtime dependency, before or after. That is part of the exercise.
+The PHP application has no framework, no router and no runtime dependency, before or after. That is part of the exercise.
 
 ## Technical decisions
 
@@ -99,7 +104,7 @@ them with the fixes would have made both harder to review.
   the first and a pass in the second.
 - **The concurrency tests really overlap.** The test holds a row lock until the database reports every request as
   waiting. If they do not overlap, the test fails.
-- **Each safeguard is needed.** `bin/check-mutants.sh` removes eleven of them, one at a time, and a test has to notice.
+- **Each safeguard is needed.** `bin/check-mutants.sh` removes thirteen of them, one at a time, and a test has to notice.
   The first run found a gap: removing `FOR UPDATE` broke nothing, because the deadlock retry hid it. Commit
   [`cdae8c1`](../../commit/cdae8c1) adds the missing test.
 
@@ -110,7 +115,7 @@ An AI coding assistant did the hands-on work here, under a written brief from th
 | Who | What |
 | --- | --- |
 | Repository owner | Set the goal, the stack, the two core defects to include, the required kinds of test, the rule against rewriting, and the privacy limits |
-| AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the CI and this text. It also chose the other planted defects, ran everything and looked at the screenshots |
+| AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the API, the MCP server, the CI and this text. It also chose the other planted defects, ran everything and looked at the screenshots |
 | Automated checks | Everything under "Evidence", on each push |
 | Human review | **Pending.** See below |
 
@@ -121,6 +126,7 @@ Before this is published, the owner still has to:
 
 - [ ] Run the application and repeat cases 1 to 3 by hand
 - [ ] Read the diffs of the six fixes and be able to explain them
+- [ ] Place and refuse an order from an MCP client
 - [ ] Confirm that nothing here comes from a private project
 
 ## Limits
