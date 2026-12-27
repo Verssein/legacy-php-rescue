@@ -12,13 +12,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (preg_match('/\A[0-9a-f]{32}\z/', $attemptKey) !== 1) {
         render_error(422, 'This form is out of date. Open a new order form and try again.');
     }
-    $lines = [];
-    foreach ((array) ($_POST['quantity'] ?? []) as $productId => $quantity) {
-        if ((int) $quantity !== 0) {
-            $lines[(int) $productId] = (int) $quantity;
-        }
+    $customerRef = parse_text($_POST['customer_ref'] ?? null, 60);
+    if ($customerRef === null) {
+        render_error(422, 'Enter a customer reference of up to 60 characters.');
     }
-    $result = create_order($db, $user['id'], (string) ($_POST['customer_ref'] ?? ''), $lines, $attemptKey);
+    $lines = parse_order_lines($_POST['quantity'] ?? null);
+    if ($lines === null) {
+        render_error(422, 'Order at least one product, with whole quantities from 1 to 10000.');
+    }
+    $result = create_order($db, $user['id'], $customerRef, $lines, $attemptKey);
     if ($result['error'] !== null) {
         render_error(409, $result['error']);
     }

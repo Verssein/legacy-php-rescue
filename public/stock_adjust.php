@@ -13,7 +13,14 @@ if ($product === null) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_csrf();
-    adjust_stock($db, $user['id'], $product['id'], (int) ($_POST['delta'] ?? 0), (string) ($_POST['reason'] ?? ''));
+    $delta = parse_int($_POST['delta'] ?? null, -10000, 10000);
+    $reason = parse_text($_POST['reason'] ?? null, 120);
+    if ($delta === null || $delta === 0 || $reason === null) {
+        render_error(422, 'Enter a whole number other than zero and a reason of up to 120 characters.');
+    }
+    if (!adjust_stock($db, $user['id'], $product['id'], $delta, $reason)) {
+        render_error(409, 'That would take the stock below zero.');
+    }
     header('Location: /index.php', true, 303);
     exit;
 }
