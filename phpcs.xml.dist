@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<ruleset name="legacy-php-rescue">
+    <description>PSR-12, minus the rules that a page-per-file procedural application cannot follow.</description>
+    <file>bin</file>
+    <file>includes</file>
+    <file>mock-provider</file>
+    <file>public</file>
+    <file>tests</file>
+    <arg name="extensions" value="php"/>
+    <arg value="sp"/>
+    <rule ref="PSR12">
+        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+        <exclude name="PSR12.Files.FileHeader"/>
+    </rule>
+</ruleset>

@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - bin
+        - includes
+        - mock-provider
+        - public
+        - tests

@@ -56,6 +56,29 @@ final class OrderAtomicityTest extends AppTestCase
         self::assertSame(1, $this->number('SELECT COUNT(*) FROM orders'));
     }
 
+    public function testOrderThatHadToWaitDoesNotTrustStockItReadEarlier(): void
+    {
+        $first = $this->addProduct('T-1', 10);
+        $lastUnit = $this->addProduct('T-2', 1);
+        $slow = $this->signIn('demo-clerk');
+        $quick = $this->signIn('demo-clerk');
+        $waiting = $slow->request('/order_new.php', [
+            'customer_ref' => 'PO-SLOW',
+            'quantity' => [$first => '1', $lastUnit => '1'],
+        ] + $slow->hiddenFields('/order_new.php'));
+
+        // The slow order is stuck on its first line while somebody else buys the unit its second line needs.
+        [$response] = $this->sendWhileProductIsLocked($first, [$waiting], function () use ($quick, $lastUnit): void {
+            $bought = $quick->post('/order_new.php', ['customer_ref' => 'PO-QUICK', 'quantity' => [$lastUnit => '1']]
+                + $quick->hiddenFields('/order_new.php'));
+            self::assertSame(303, $bought->status);
+        });
+
+        self::assertSame(0, $this->stockOf($lastUnit), 'Stock was oversold.');
+        self::assertSame(409, $response->status);
+        self::assertSame(10, $this->stockOf($first));
+    }
+
     public function testDatabaseFailureHalfwayThroughUndoesTheWholeOrder(): void
     {
         $first = $this->addProduct('T-1', 10);

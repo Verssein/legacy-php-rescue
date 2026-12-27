@@ -83,9 +83,10 @@ abstract class AppTestCase extends TestCase
      * all of them are waiting inside the database. That makes the overlap certain instead of likely.
      *
      * @param list<\CurlHandle> $requests
+     * @param (callable(): void)|null $meanwhile runs while the requests are still waiting
      * @return list<Response>
      */
-    protected function sendWhileProductIsLocked(int $productId, array $requests): array
+    protected function sendWhileProductIsLocked(int $productId, array $requests, ?callable $meanwhile = null): array
     {
         $observer = db_connect();
         $this->db->begin_transaction();
@@ -99,7 +100,10 @@ abstract class AppTestCase extends TestCase
                 WHERE COMMAND IN ('Query', 'Execute') AND TIME_MS > 100
                 AND DB = DATABASE() AND ID <> CONNECTION_ID()"
             )),
-            function (): void {
+            function () use ($meanwhile): void {
+                if ($meanwhile !== null) {
+                    $meanwhile();
+                }
                 $this->db->commit();
             }
         );
