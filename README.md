@@ -22,6 +22,7 @@ was written for this repository in a deliberately old style. It is not taken fro
 | Any signed-in user can adjust stock with a direct request | Role check on the server | [`fa9672f`](../../commit/fa9672f) → [`eae9505`](../../commit/eae9505) |
 | Negative or malformed quantities are accepted | Validation instead of `(int)` casts | [`7de9cc5`](../../commit/7de9cc5) → [`c559725`](../../commit/c559725) |
 | Failures show file paths and answer 200 | One exception handler, a plain 500 page | [`280fbb0`](../../commit/280fbb0) → [`32b3ca6`](../../commit/32b3ca6) |
+| After a database reset, a new order gets the shipment of an old one | A random key stored with the order, instead of the order number | [`df4a283`](../../commit/df4a283) → [`2ba3903`](../../commit/2ba3903) |
 
 [`docs/DIAGNOSIS.md`](docs/DIAGNOSIS.md) has the steps to reproduce each one, with expected and observed values.
 
@@ -58,7 +59,7 @@ flowchart LR
 
 - `public/` reads the request, checks permission and input, calls a function and prints HTML.
 - `includes/` holds the functions. `orders.php` and `inventory.php` own the stock rules, `freight.php` the carrier.
-- `db/schema.sql` is the original schema. `db/migrations/` holds the two changes made to it.
+- `db/schema.sql` is the original schema. `db/migrations/` holds the changes made to it.
 - `tests/` sends real HTTP requests to the pages and checks a real MariaDB. Nothing inside the application is mocked.
 
 There is no framework, no router and no runtime dependency, before or after. That is part of the exercise.
@@ -80,7 +81,8 @@ not enough stock, both disappear, and the clerk can correct the form and send it
 index. MariaDB undoes the losers completely, so up to five tries are safe.
 
 **The carrier is called outside any transaction.** A slow carrier must not hold stock locks. A timeout does not say
-whether the shipment was booked, so each try sends the same `Idempotency-Key`. Timeouts, 429 and 5xx are retried,
+whether the shipment was booked, so each try sends the same `Idempotency-Key`,
+a random value stored with the order. Timeouts, 429 and 5xx are retried,
 at most three tries. Other 4xx answers are not.
 
 **Small pages stay as they are.** Classes, templates or a router could come later, on top of these tests. Mixing
@@ -97,7 +99,7 @@ them with the fixes would have made both harder to review.
   the first and a pass in the second.
 - **The concurrency tests really overlap.** The test holds a row lock until the database reports every request as
   waiting. If they do not overlap, the test fails.
-- **Each safeguard is needed.** `bin/check-mutants.sh` removes ten of them, one at a time, and a test has to notice.
+- **Each safeguard is needed.** `bin/check-mutants.sh` removes eleven of them, one at a time, and a test has to notice.
   The first run found a gap: removing `FOR UPDATE` broke nothing, because the deadlock retry hid it. Commit
   [`cdae8c1`](../../commit/cdae8c1) adds the missing test.
 
@@ -108,7 +110,7 @@ An AI coding assistant did the hands-on work here, under a written brief from th
 | Who | What |
 | --- | --- |
 | Repository owner | Set the goal, the stack, the two core defects to include, the required kinds of test, the rule against rewriting, and the privacy limits |
-| AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the CI and this text. It also chose the other defects, ran everything and looked at the screenshots |
+| AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the CI and this text. It also chose the other planted defects, ran everything and looked at the screenshots |
 | Automated checks | Everything under "Evidence", on each push |
 | Human review | **Pending.** See below |
 
@@ -118,15 +120,16 @@ code.
 Before this is published, the owner still has to:
 
 - [ ] Run the application and repeat cases 1 to 3 by hand
-- [ ] Read the diffs of the five fixes and be able to explain them
+- [ ] Read the diffs of the six fixes and be able to explain them
 - [ ] Confirm that nothing here comes from a private project
 
 ## Limits
 
-- The defects were planted. Finding them in a large, undocumented system is harder than this repository shows.
+- The first five defects were planted. The sixth was a real mistake in the new carrier integration, found in review.
+  Finding defects in a large, undocumented system is harder than this repository shows.
 - Stock adjustments have no form key. A manager who sends the same adjustment twice still applies it twice.
 - Keys are kept for as long as the order exists. A busy system would need a retention rule.
 - Two people can book the same shipment at the same time. The carrier's key prevents a second booking, but the
   application itself does not notice.
 - There is no rate limit on sign-in, no HTTPS and no carrier authentication. This is a local demo, not a deployment.
-- On a live database, the two migrations would need a rollout plan. Here they run on an empty one.
+- On a live database, the migrations would need a rollout plan. Here they run on an empty one.

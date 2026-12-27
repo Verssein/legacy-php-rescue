@@ -1,6 +1,6 @@
 # Diagnosis
 
-Every case below was reproduced against the baseline over HTTP, with a real MariaDB, before any application
+Cases 1 to 5 were reproduced against the baseline over HTTP, with a real MariaDB, before any application
 code changed. "Observed" is copied from the failing test runs in [`docs/evidence`](evidence).
 
 | Case | Symptom | Cause | Test |
@@ -10,6 +10,7 @@ code changed. "Observed" is copied from the failing test runs in [`docs/evidence
 | 3 | A clerk can change stock levels | The role is checked in the menu only | `StockPermissionTest` |
 | 4 | Impossible values reach the database | `(int)` casts instead of validation | `InputValidationTest` |
 | 5 | Failures show internals with status 200 | No exception handler | `ErrorHandlingTest` |
+| 6 | A new order gets an old order's shipment | The order number was the carrier key | `FreightTest` |
 
 ## Case 1: orders are not atomic
 
@@ -66,6 +67,17 @@ allowed to make it.
 PHP displays errors unless it is configured not to, and the official Docker image ships without a `php.ini`.
 When a statement fails, the page prints the exception with file paths, and the response status is 200. Monitoring and
 API clients would count it as a success.
+
+## Case 6: carrier keys that repeat
+
+This one was not planted. It came with the carrier integration and was found in review.
+
+The integration used `order-1`, `order-2` and so on as its `Idempotency-Key`. Order numbers start again when the
+database is rebuilt or restored, but the carrier remembers its keys. Book order 1, reset the database, book the new
+order 1: the carrier sees a repeated key and returns the first shipment. The new order shows a tracking code that
+belongs to somebody else, and nothing is sent for it.
+
+A key has to identify one intention, not a row number.
 
 ## Not a defect, but worth knowing
 
