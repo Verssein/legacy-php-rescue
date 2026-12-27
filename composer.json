@@ -5,6 +5,7 @@
     "require": {
         "php": "~8.3.0",
         "ext-curl": "*",
+        "ext-mbstring": "*",
         "ext-mysqli": "*"
     },
     "require-dev": {
