@@ -5,12 +5,12 @@ const FREIGHT_TRIES = 3;
 /**
  * Books a shipment with the carrier's REST API.
  *
- * A timeout does not say whether the carrier booked the shipment, so every try for an order sends the same
- * Idempotency-Key. Only failures that may pass are retried: no answer, 429 and 5xx.
+ * A timeout does not say whether the carrier booked the shipment, so every try for an order must send the
+ * same key. See shipment_key(). Only failures that may pass are retried: no answer, 429 and 5xx.
  *
  * @return array{tracking_code: string|null, error: string|null}
  */
-function book_shipment(string $baseUrl, int $orderId, string $reference, int $units): array
+function book_shipment(string $baseUrl, string $idempotencyKey, string $reference, int $units): array
 {
     for ($try = 1; $try <= FREIGHT_TRIES; $try++) {
         if ($try > 1) {
@@ -19,18 +19,18 @@ function book_shipment(string $baseUrl, int $orderId, string $reference, int $un
         [$status, $body] = freight_post(
             $baseUrl . '/v1/shipments',
             ['reference' => $reference, 'units' => $units],
-            "order-$orderId"
+            $idempotencyKey
         );
         if ($status === 201) {
             $code = json_decode($body, true)['tracking_code'] ?? null;
             if (is_string($code) && preg_match('/\A[A-Z0-9-]{1,40}\z/', $code) === 1) {
                 return ['tracking_code' => $code, 'error' => null];
             }
-            error_log("Freight: unreadable answer for order $orderId.");
+            error_log("Freight: unreadable answer for shipment $idempotencyKey.");
 
             return ['tracking_code' => null, 'error' => 'The carrier sent an answer we could not read.'];
         }
-        error_log("Freight: try $try for order $orderId ended with status $status.");
+        error_log("Freight: try $try for shipment $idempotencyKey ended with status $status.");
         if ($status !== 0 && $status !== 429 && $status < 500) {
             return ['tracking_code' => null, 'error' => 'The carrier rejected this shipment.'];
         }

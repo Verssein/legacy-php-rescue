@@ -38,7 +38,9 @@ abstract class AppTestCase extends TestCase
     {
         $state = json_decode((string) file_get_contents(self::carrierStateFile()), true);
 
-        return $state["order-$orderId"] ?? null;
+        $order = db_one($this->db, 'SELECT shipment_key FROM orders WHERE id = ?', [$orderId]);
+
+        return $state[$order['shipment_key'] ?? ''] ?? null;
     }
 
     protected function signIn(string $username): Browser

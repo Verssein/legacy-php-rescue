@@ -18,7 +18,12 @@ if ($order === null) {
 if ($order['tracking_code'] === null) {
     // No transaction is open here: a slow carrier must not hold database locks.
     $units = (int) array_sum(array_column($order['items'], 'quantity'));
-    $result = book_shipment(env_or('FREIGHT_URL', 'http://freight:8090'), $order['id'], $order['customer_ref'], $units);
+    $result = book_shipment(
+        env_or('FREIGHT_URL', 'http://freight:8090'),
+        shipment_key($db, $order['id']),
+        $order['customer_ref'],
+        $units
+    );
     if ($result['error'] !== null) {
         render_error(502, $result['error']);
     }

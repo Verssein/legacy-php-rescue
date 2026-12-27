@@ -30,5 +30,6 @@ mutant "do not retry after a deadlock" includes/orders.php 's/\$try === 5/true/'
 mutant "let any signed-in user adjust stock" public/stock_adjust.php "s/require_role\('manager'\)/require_login()/" StockPermissionTest
 mutant "allow negative quantities" includes/validation.php 's/parse_int\(\$value, 0,/parse_int($value, -10000,/;s/\$quantity > 0/$quantity !== 0/' InputValidationTest
 mutant "allow adjustments below zero" includes/inventory.php 's/ AND stock \+ \? >= 0/ AND ? IS NOT NULL/' InputValidationTest
-mutant "new carrier key on every try" includes/freight.php 's/"order-\$orderId"$/"order-$orderId-$try"/' FreightTest
+mutant "new carrier key on every try" includes/freight.php 's/^( +)\$idempotencyKey$/\1"$idempotencyKey-$try"/' FreightTest
+mutant "use the order number as the carrier key" includes/orders.php 's/bin2hex\(random_bytes\(16\)\)/$orderId/' FreightTest
 mutant "retry shipments the carrier rejected" includes/freight.php 's/\$status < 500/$status < 400/' FreightTest

@@ -130,3 +130,18 @@ function find_order(mysqli $db, int $orderId): ?array
 
     return $order;
 }
+
+/**
+ * Returns the key that identifies this order to the carrier, creating it the first time.
+ * It is saved before the carrier is called, so later tries and simultaneous requests use the same one.
+ */
+function shipment_key(mysqli $db, int $orderId): string
+{
+    db_run($db, 'UPDATE orders SET shipment_key = ? WHERE id = ? AND shipment_key IS NULL', [
+        bin2hex(random_bytes(16)),
+        $orderId,
+    ]);
+    $order = db_one($db, 'SELECT shipment_key FROM orders WHERE id = ?', [$orderId]);
+
+    return $order['shipment_key'] ?? throw new RuntimeException("Order $orderId has no shipment key.");
+}
