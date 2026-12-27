@@ -1,26 +1,62 @@
 <?php
 
+const MYSQL_DUPLICATE_ENTRY = 1062;
+const MYSQL_DEADLOCK = 1213;
+
 /**
  * Places an order and takes its quantities out of stock. Either all of it happens or none of it does.
+ *
+ * Calling it again with the same key returns the order that the first call created. The key is only used up
+ * by an order that is stored: after a rejection the same form can be corrected and sent again.
  *
  * @param array<int, int> $lines product id => quantity
  * @return array{order_id: int|null, error: string|null}
  */
-function create_order(mysqli $db, int $userId, string $customerRef, array $lines): array
+function create_order(mysqli $db, int $userId, string $customerRef, array $lines, string $attemptKey): array
 {
     // Every request locks products in the same order, so two orders cannot wait for each other.
     ksort($lines);
+    $attemptHash = hash('sha256', json_encode([$customerRef, $lines], JSON_THROW_ON_ERROR));
 
-    $db->begin_transaction();
-    try {
-        $result = write_order($db, $userId, $customerRef, $lines);
-        $result['error'] === null ? $db->commit() : $db->rollback();
-    } catch (Throwable $e) {
-        $db->rollback();
-        throw $e;
+    for ($try = 1;; $try++) {
+        $db->begin_transaction();
+        try {
+            $result = write_order($db, $userId, $customerRef, $lines, $attemptKey, $attemptHash);
+            $result['error'] === null ? $db->commit() : $db->rollback();
+
+            return $result;
+        } catch (Throwable $e) {
+            $db->rollback();
+            if ($e->getCode() === MYSQL_DUPLICATE_ENTRY) {
+                return find_attempt($db, $userId, $attemptKey, $attemptHash);
+            }
+            // Several copies of a rejected attempt can deadlock on the unique key. The database undoes
+            // the losers completely, so running them again is safe.
+            if ($e->getCode() !== MYSQL_DEADLOCK || $try === 5) {
+                throw $e;
+            }
+        }
+    }
+}
+
+/** @return array{order_id: int|null, error: string|null} */
+function find_attempt(mysqli $db, int $userId, string $attemptKey, string $attemptHash): array
+{
+    $order = db_one($db, 'SELECT id, attempt_hash FROM orders WHERE user_id = ? AND attempt_key = ?', [
+        $userId,
+        $attemptKey,
+    ]);
+    if ($order === null) {
+        throw new RuntimeException('A duplicate order attempt was reported but not found.');
+    }
+    if ($order['attempt_hash'] !== $attemptHash) {
+        return [
+            'order_id' => null,
+            'error' => "This form already placed order #{$order['id']}. Open a new form for a different order.",
+        ];
     }
 
-    return $result;
+    return ['order_id' => (int) $order['id'], 'error' => null];
 }
 
 /**
@@ -29,9 +65,20 @@ function create_order(mysqli $db, int $userId, string $customerRef, array $lines
  * @param array<int, int> $lines product id => quantity
  * @return array{order_id: int|null, error: string|null}
  */
-function write_order(mysqli $db, int $userId, string $customerRef, array $lines): array
-{
-    db_run($db, 'INSERT INTO orders (user_id, customer_ref) VALUES (?, ?)', [$userId, $customerRef]);
+function write_order(
+    mysqli $db,
+    int $userId,
+    string $customerRef,
+    array $lines,
+    string $attemptKey,
+    string $attemptHash
+): array {
+    db_run($db, 'INSERT INTO orders (user_id, customer_ref, attempt_key, attempt_hash) VALUES (?, ?, ?, ?)', [
+        $userId,
+        $customerRef,
+        $attemptKey,
+        $attemptHash,
+    ]);
     $orderId = (int) $db->insert_id;
 
     foreach ($lines as $productId => $quantity) {
