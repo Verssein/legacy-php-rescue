@@ -84,6 +84,22 @@ docker compose exec app php bin/setup-db.php && docker compose run --rm mcp npm 
 
 `SHOP_URL` is the address of the application, and `SHOP_TOKEN` the token, which decides which tools exist.
 
+## Tested with a real client
+
+On 27 December 2026, commit `f67950a` was tried on macOS with a real AI coding client and a real model, with
+this server as its only tool. This is the tester's report. It is not repeated in CI.
+
+| Step | Result |
+| --- | --- |
+| The agent proposes two orders | No orders, stock unchanged |
+| The $25.50 proposal is approved on the website | Order #1, stock from 120 to 118 |
+| The $18.90 proposal is declined | No order, stock stays at 25 |
+| Client and server restart, and the agent repeats both proposals | Same proposal ids, no duplicates |
+| The database is checked at the end | Exactly one order |
+
+The tester was a separate QA assistant, which also played the person in a separate browser. The repository owner did
+not make these decisions.
+
 ## Decisions
 
 **Approval happens on the website, not in the MCP client.** MCP has its own way to ask the person, called elicitation.
@@ -100,6 +116,6 @@ needs neither, and it works with every client.
 - Two equal orders within 30 minutes need different customer references. After 30 minutes, an equal proposal is a new
   one, so an agent that repeats itself later causes a second question, though never an order by itself.
 - Someone who approves without reading is not protected.
-- It was tested with the official SDK client, in both protocol generations. **It has not been tested with a real AI
-  application or a real model.**
+- One manual session with one model is a check that the pieces fit, not a measure of how models behave. The automated
+  tests use the official SDK client, in both protocol generations, and no model.
 - It runs locally over standard input and output. Remote access would need OAuth and one token per person.

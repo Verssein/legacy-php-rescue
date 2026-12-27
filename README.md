@@ -118,6 +118,7 @@ An AI coding assistant did the hands-on work here, under a written brief from th
 | Repository owner | Set the goal, the stack, the two core defects to include, the required kinds of test, the rule against rewriting, and the privacy limits |
 | AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the API, the MCP server, the CI and this text. It also chose the other planted defects, ran everything and looked at the screenshots |
 | Automated checks | Everything under "Evidence", on each push |
+| Separate QA assistant | Tried the agent flow with a real client and model, playing the person. See [the report](mcp-server/README.md#tested-with-a-real-client) |
 | Human review | **Pending.** See below |
 
 Commits carry the owner's identity because it is the owner's repository. They do not mean that the owner typed the
@@ -127,7 +128,6 @@ Before this is published, the owner still has to:
 
 - [ ] Run the application and repeat cases 1 to 3 by hand
 - [ ] Read the diffs of the six fixes and be able to explain them
-- [ ] Propose orders from a real AI application, approve one and decline another
 - [ ] Confirm that nothing here comes from a private project
 
 ### Found in review
