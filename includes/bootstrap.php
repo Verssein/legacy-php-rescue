@@ -6,6 +6,7 @@ require_once __DIR__ . '/view.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/inventory.php';
+require_once __DIR__ . '/freight.php';
 
 ini_set('display_errors', '0');
 // Pages are buffered so that a failure halfway through can still become a clean error page.

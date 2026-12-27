@@ -28,5 +28,14 @@ page_header('Order #' . $order['id']);
     <?php endforeach; ?>
     </tbody>
 </table>
+<?php if ($order['tracking_code'] !== null) : ?>
+<p>Shipment booked. Tracking code: <strong><?= h($order['tracking_code']) ?></strong>.</p>
+<?php else : ?>
+<form method="post" action="/order_ship.php">
+    <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+    <input type="hidden" name="id" value="<?= h($order['id']) ?>">
+    <button>Book shipment</button>
+</form>
+<?php endif; ?>
 <?php
 page_footer();

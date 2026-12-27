@@ -13,13 +13,32 @@ abstract class AppTestCase extends TestCase
 {
     private static ?PhpServer $app = null;
 
+    private static ?PhpServer $carrier = null;
+
     protected mysqli $db;
 
     protected function setUp(): void
     {
         $this->db = db_connect();
         setup_database($this->db);
-        self::$app ??= new PhpServer(__DIR__ . '/../../public');
+        self::$carrier ??= new PhpServer(__DIR__ . '/../../mock-provider/index.php', [
+            'MOCK_STATE_FILE' => self::carrierStateFile(),
+        ]);
+        file_put_contents(self::carrierStateFile(), '');
+        self::$app ??= new PhpServer(__DIR__ . '/../../public', ['FREIGHT_URL' => self::$carrier->url]);
+    }
+
+    private static function carrierStateFile(): string
+    {
+        return sys_get_temp_dir() . '/legacy-php-rescue-carrier-' . getmypid() . '.json';
+    }
+
+    /** @return array{requests: int, bookings: int, tracking_code: string|null}|null */
+    protected function carrierRecord(int $orderId): ?array
+    {
+        $state = json_decode((string) file_get_contents(self::carrierStateFile()), true);
+
+        return $state["order-$orderId"] ?? null;
     }
 
     protected function signIn(string $username): Browser
