@@ -1,18 +1,43 @@
 <?php
 
 /**
- * Places an order and takes its quantities out of stock.
+ * Places an order and takes its quantities out of stock. Either all of it happens or none of it does.
  *
  * @param array<int, int> $lines product id => quantity
  * @return array{order_id: int|null, error: string|null}
  */
 function create_order(mysqli $db, int $userId, string $customerRef, array $lines): array
 {
+    // Every request locks products in the same order, so two orders cannot wait for each other.
+    ksort($lines);
+
+    $db->begin_transaction();
+    try {
+        $result = write_order($db, $userId, $customerRef, $lines);
+        $result['error'] === null ? $db->commit() : $db->rollback();
+    } catch (Throwable $e) {
+        $db->rollback();
+        throw $e;
+    }
+
+    return $result;
+}
+
+/**
+ * Must run inside a transaction: on an error the caller rolls back what was already written.
+ *
+ * @param array<int, int> $lines product id => quantity
+ * @return array{order_id: int|null, error: string|null}
+ */
+function write_order(mysqli $db, int $userId, string $customerRef, array $lines): array
+{
     db_run($db, 'INSERT INTO orders (user_id, customer_ref) VALUES (?, ?)', [$userId, $customerRef]);
     $orderId = (int) $db->insert_id;
 
     foreach ($lines as $productId => $quantity) {
-        $product = db_one($db, 'SELECT name, stock, price_cents FROM products WHERE id = ?', [$productId]);
+        $product = db_one($db, 'SELECT name, stock, price_cents FROM products WHERE id = ? FOR UPDATE', [
+            $productId,
+        ]);
         if ($product === null) {
             return ['order_id' => null, 'error' => 'Unknown product.'];
         }
