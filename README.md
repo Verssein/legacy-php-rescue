@@ -14,7 +14,8 @@ was written for this repository in a deliberately old style. It is not taken fro
 | ![Two identical orders](docs/screenshots/before-orders.png) | ![One order](docs/screenshots/after-orders.png) |
 
 Once the application could be trusted, it got a second user: an AI agent.
-[`mcp-server/`](mcp-server/README.md) lets one read stock and place orders, but only orders that a person has approved.
+[`mcp-server/`](mcp-server/README.md) lets one read stock and propose orders. Its token cannot place
+them: a person does, signed in on the website.
 
 ## What was wrong and what changed
 
@@ -104,7 +105,7 @@ them with the fixes would have made both harder to review.
   the first and a pass in the second.
 - **The concurrency tests really overlap.** The test holds a row lock until the database reports every request as
   waiting. If they do not overlap, the test fails.
-- **Each safeguard is needed.** `bin/check-mutants.sh` removes thirteen of them, one at a time, and a test has to notice.
+- **Each safeguard is needed.** `bin/check-mutants.sh` removes the most important ones, one at a time, and a test has to notice.
   The first run found a gap: removing `FOR UPDATE` broke nothing, because the deadlock retry hid it. Commit
   [`cdae8c1`](../../commit/cdae8c1) adds the missing test.
 
@@ -126,13 +127,22 @@ Before this is published, the owner still has to:
 
 - [ ] Run the application and repeat cases 1 to 3 by hand
 - [ ] Read the diffs of the six fixes and be able to explain them
-- [ ] Place and refuse an order from an MCP client
+- [ ] Propose orders from a real AI application, approve one and decline another
 - [ ] Confirm that nothing here comes from a private project
+
+### Found in review
+
+The planted defects are not the only ones here. Review also found real mistakes in new code, and each one got a test
+before its fix:
+
+- The carrier integration reused keys after a database reset.
+- Approval of an agent's order compared only the total, so two opposite price changes went unnoticed.
+- An agent's token could create orders without the approval that the MCP server asks for.
+- An agent that restarted after losing an answer could cause a second order.
 
 ## Limits
 
-- The first five defects were planted. The sixth was a real mistake in the new carrier integration, found in review.
-  Finding defects in a large, undocumented system is harder than this repository shows.
+- The first five defects were planted. Finding defects in a large, undocumented system is harder than this repository shows.
 - Stock adjustments have no form key. A manager who sends the same adjustment twice still applies it twice.
 - Keys are kept for as long as the order exists. A busy system would need a retention rule.
 - Two people can book the same shipment at the same time. The carrier's key prevents a second booking, but the

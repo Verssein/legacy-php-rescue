@@ -1,54 +1,64 @@
-# MCP server: an agent that cannot order on its own
+# MCP server: an agent that can only ask
 
-This server lets an AI agent work with the shop: look up stock, read orders and place orders. It is written on the
+This server lets an AI agent work with the shop: look up stock, read orders and propose new ones. It is written on the
 assumption that the model will sooner or later be tricked, for example by text inside an order it reads. So no
-protection here depends on the model behaving well.
+protection depends on the model behaving well, and none depends on this server either.
 
 ```mermaid
 sequenceDiagram
-    participant M as Model
-    participant C as MCP client
-    participant S as This server
+    participant M as Agent
+    participant S as MCP server
     participant A as PHP application
-    M->>S: prepare_order(reference, lines)
-    S->>A: read products
-    S-->>M: plan_id, total
-    M->>S: place_order(plan_id)
-    S->>C: question built from the stored plan
-    Note over C: The person reads and answers.<br>The model is not involved.
-    C->>S: approved
-    S->>A: POST order, Idempotency-Key = plan_id
-    A-->>S: order number
-    S-->>M: order number
+    actor P as Person
+    M->>S: propose_order(reference, lines)
+    S->>A: POST proposal (agent's token)
+    A-->>M: proposal_id, total, approval_url
+    M->>P: "Please approve this"
+    P->>A: signs in, sees the stored proposal, approves
+    A->>A: checks prices and stock, creates the order
+    M->>S: get_proposal(proposal_id)
+    A-->>M: approved, order number
 ```
 
-## Tools
+![The page where a person decides](../docs/screenshots/proposal.png)
 
-| Tool | Token scope | Effect |
-| --- | --- | --- |
-| `search_products` | read | None |
-| `get_order` | read | None |
-| `prepare_order` | order | Checks stock and prices and stores a plan for ten minutes. No order yet |
-| `place_order` | order | Asks the person, then places exactly that plan |
+## The security boundary
 
-There is no tool for adjusting stock, because the agent does not need one.
+The boundary is the PHP application, not the MCP server. An agent that gets hold of its token and calls the HTTP API
+directly can do exactly what it can do through MCP: read, and propose. There is no endpoint that turns a token into
+an order. Placing one takes a session that starts with the person's password.
+
+| The caller has | It can |
+| --- | --- |
+| A `read` token | Read products, orders and its person's proposals |
+| A `propose` token | The same, and propose orders |
+| The person's signed-in session | Approve or decline that person's proposals |
+
+This was not so at first. An earlier version asked for approval through MCP, and its token could create orders. Anyone
+with the token could skip the question. Review caught it, and
+[`docs/evidence/8-agent-token-before.txt`](../docs/evidence/8-agent-token-before.txt) shows the failing test.
 
 ## What can go wrong, and what stops it
 
-| Risk | What stops it |
-| --- | --- |
-| Injected text tells the model to order something | A person has to approve. The question shows the stored plan with prices from the database, not the model's description |
-| Injected text imitates part of the question | Data stays on one line, without invisible characters, in quotes |
-| The model says "already approved" | Tool arguments cannot approve. An answer counts only with the signed state of the question about the same plan |
-| The client cannot ask a person | Nothing is placed |
-| The model repeats a call, or the network loses an answer | The plan is the idempotency key, so the application returns the same order |
-| The price changes between approval and order | The application compares the total inside its transaction and refuses |
-| A token is used for more than it should be | Its scope is checked by the application on every call. This server also hides the tools |
-| Nobody knows afterwards who approved what | The approval is logged before the order is sent. If that fails, nothing is sent |
+| Risk | What stops it | Test |
+| --- | --- | --- |
+| Injected text tells the agent to order something | The agent cannot order, with its tools or around them | `orders.test.ts`, `AgentAccessTest` |
+| Injected text imitates part of the page | It stays on one line, escaped, in quotes, without invisible characters | `ProposalTest` |
+| The agent describes the order wrongly | The page shows the stored proposal, with prices from the database | `ProposalTest` |
+| A price changes before the approval, even if the total stays the same | Every price is compared inside the order's transaction | `ProposalTest` |
+| An answer is lost and the agent or this server restarts | Equal contents within 30 minutes are the same proposal, also after the decision | `orders.test.ts`, `ProposalTest` |
+| The agent asks again after a no | It gets the declined proposal back, not a new question | `orders.test.ts`, `ProposalTest` |
+| Somebody approves and declines at the same moment | The proposal's row is locked while it is decided | `ProposalTest` |
+| Nobody knows afterwards who approved what | The proposal keeps the person, the decision, its time and the order | |
 
-Each row except the price one has an end-to-end test in [`test/orders.test.ts`](test/orders.test.ts). The price
-check is in `tests/ApiTest.php`. The injection test plays a model that obeys everything it reads, so its result does
-not depend on how one model behaves on one day.
+## Tools
+
+| Tool | Token | Effect |
+| --- | --- | --- |
+| `search_products` | read | None |
+| `get_order` | read | None |
+| `propose_order` | propose | Stores a proposal for 30 minutes. No order, no stock movement |
+| `get_proposal` | propose | None |
 
 ## Run it
 
@@ -65,38 +75,31 @@ Start the application first, as described in the [main README](../README.md). Th
 }
 ```
 
-Tests and checks:
+Ask it to order something, open <http://localhost:8080/proposals.php>, sign in as `demo-clerk` and decide.
 
 ```bash
 docker compose run --rm mcp npm run typecheck
 docker compose exec app php bin/setup-db.php && docker compose run --rm mcp npm test
-docker compose exec app php bin/setup-db.php && docker compose run --rm mcp ./check-mutants.sh
 ```
 
-| Variable | Meaning |
-| --- | --- |
-| `SHOP_URL` | Address of the PHP application |
-| `SHOP_TOKEN` | API token. It decides which tools exist |
-| `AUDIT_LOG` | File for the audit log. Standard error if not set |
+`SHOP_URL` is the address of the application, and `SHOP_TOKEN` the token, which decides which tools exist.
 
 ## Decisions
 
-**The rules stay in PHP.** This server never touches the database. Stock, prices, retries and permissions have one
-owner, and the agent gets the same treatment as a clerk with a browser.
+**Approval happens on the website, not in the MCP client.** MCP has its own way to ask the person, called elicitation.
+But then the server has to believe the client, and the token still has to be able to order. A page behind a password
+needs neither, and it works with every client.
 
-**Prepare, then place.** With a single tool, a repeated call would look like a new order. A plan gives the intention an
-identity before anything happens, and fixes what the person approves.
+**The proposal is in the database.** The server keeps nothing between calls, so it can restart at any time.
 
-**Both protocol generations.** Since revision 2026-07-28, a server asks by returning the question and being called
-again. Before that, it asked during the call. The handler is written the new way and the SDK translates for older
-clients. The tests run both.
+**The rules stay in PHP.** Approving a proposal runs the same order code as the form.
 
 ## Limits
 
-- Approval is as good as the client that shows it. A client that answers for the person defeats it.
-- Someone who approves without reading is not protected. The question is short for that reason.
-- Plans live in memory. If the server restarts right after an answer was lost, the plan is gone, and preparing the order
-  again could duplicate it. The person would see a second question.
-- It was tested with the official SDK client, in both protocol generations. It has not been tested with a commercial
-  AI application or a real model.
+- An agent that also controls the browser where the person is signed in can press the button. Use separate ones.
+- Two equal orders within 30 minutes need different customer references. After 30 minutes, an equal proposal is a new
+  one, so an agent that repeats itself later causes a second question, though never an order by itself.
+- Someone who approves without reading is not protected.
+- It was tested with the official SDK client, in both protocol generations. **It has not been tested with a real AI
+  application or a real model.**
 - It runs locally over standard input and output. Remote access would need OAuth and one token per person.
