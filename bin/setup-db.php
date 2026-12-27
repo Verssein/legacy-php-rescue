@@ -44,7 +44,7 @@ function setup_database(mysqli $db): void
             $role,
         ]);
     }
-    foreach (['demo-only-read-token' => 'read', 'demo-only-order-token' => 'order'] as $token => $scope) {
+    foreach (['demo-only-read-token' => 'read', 'demo-only-propose-token' => 'propose'] as $token => $scope) {
         db_run($db, 'INSERT INTO api_tokens (user_id, token_hash, scope)
             SELECT id, ?, ? FROM users WHERE username = ?', [hash('sha256', $token), $scope, 'demo-clerk']);
     }

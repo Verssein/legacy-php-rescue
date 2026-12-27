@@ -45,3 +45,32 @@ function parse_order_lines(mixed $quantities): ?array
 
     return $lines === [] ? null : $lines;
 }
+
+/** Puts text on one line without invisible characters, so that it cannot pass for part of a page. */
+function one_line(mixed $value): ?string
+{
+    return is_string($value) ? preg_replace('/[\p{C}\p{Z}\s]+/u', ' ', $value) : null;
+}
+
+/**
+ * Reads order lines sent by a program.
+ *
+ * @return array<string, int>|null SKU => quantity, or null when any line is invalid or a product is repeated
+ */
+function parse_sku_lines(mixed $value): ?array
+{
+    if (!is_array($value) || $value === [] || count($value) > 20) {
+        return null;
+    }
+    $lines = [];
+    foreach ($value as $line) {
+        $sku = parse_text($line['sku'] ?? null, 20);
+        $quantity = parse_int($line['quantity'] ?? null, 1, 10000);
+        if ($sku === null || $quantity === null || isset($lines[$sku])) {
+            return null;
+        }
+        $lines[$sku] = $quantity;
+    }
+
+    return $lines;
+}

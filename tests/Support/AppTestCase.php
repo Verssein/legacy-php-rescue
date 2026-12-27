@@ -21,11 +21,11 @@ abstract class AppTestCase extends TestCase
     {
         $this->db = db_connect();
         setup_database($this->db);
-        self::$carrier ??= new PhpServer(__DIR__ . '/../../mock-provider/index.php', [
+        $carrier = self::$carrier ??= new PhpServer(__DIR__ . '/../../mock-provider/index.php', [
             'MOCK_STATE_FILE' => self::carrierStateFile(),
         ]);
         file_put_contents(self::carrierStateFile(), '');
-        self::$app ??= new PhpServer(__DIR__ . '/../../public', ['FREIGHT_URL' => self::$carrier->url]);
+        self::$app ??= new PhpServer(__DIR__ . '/../../public', ['FREIGHT_URL' => $carrier->url]);
     }
 
     private static function carrierStateFile(): string

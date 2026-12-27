@@ -9,20 +9,11 @@ const MYSQL_DEADLOCK = 1213;
  * Calling it again with the same key returns the order that the first call created. The key is only used up
  * by an order that is stored: after a rejection the same form can be corrected and sent again.
  *
- * With $expectedPrices, the order is rejected if any price has changed since the caller saw it.
- *
  * @param array<int, int> $lines product id => quantity
- * @param array<int, int>|null $expectedPrices product id => unit price in cents
  * @return array{order_id: int|null, error: string|null}
  */
-function create_order(
-    mysqli $db,
-    int $userId,
-    string $customerRef,
-    array $lines,
-    string $attemptKey,
-    ?array $expectedPrices = null
-): array {
+function create_order(mysqli $db, int $userId, string $customerRef, array $lines, string $attemptKey): array
+{
     // Every request locks products in the same order, so two orders cannot wait for each other.
     ksort($lines);
     $attemptHash = hash('sha256', json_encode([$customerRef, $lines], JSON_THROW_ON_ERROR));
@@ -30,7 +21,7 @@ function create_order(
     for ($try = 1;; $try++) {
         $db->begin_transaction();
         try {
-            $result = write_order($db, $userId, $customerRef, $lines, $attemptKey, $attemptHash, $expectedPrices);
+            $result = write_order($db, $userId, $customerRef, $lines, $attemptKey, $attemptHash);
             $result['error'] === null ? $db->commit() : $db->rollback();
 
             return $result;
@@ -70,6 +61,7 @@ function find_attempt(mysqli $db, int $userId, string $attemptKey, string $attem
 
 /**
  * Must run inside a transaction: on an error the caller rolls back what was already written.
+ * With $expectedPrices, the order is rejected if any price has changed since a person saw it.
  *
  * @param array<int, int> $lines product id => quantity
  * @param array<int, int>|null $expectedPrices product id => unit price in cents
@@ -82,7 +74,7 @@ function write_order(
     array $lines,
     string $attemptKey,
     string $attemptHash,
-    ?array $expectedPrices
+    ?array $expectedPrices = null
 ): array {
     db_run($db, 'INSERT INTO orders (user_id, customer_ref, attempt_key, attempt_hash) VALUES (?, ?, ?, ?)', [
         $userId,

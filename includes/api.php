@@ -5,6 +5,7 @@
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/proposals.php';
 require_once __DIR__ . '/inventory.php';
 
 ini_set('display_errors', '0');
@@ -35,7 +36,7 @@ function request_header(string $name): string
 }
 
 /**
- * Identifies the caller and checks that the token may do this. A token with the "order" scope can also read.
+ * Identifies the caller and checks that the token may do this. A token with the "propose" scope can also read.
  *
  * @return array{user_id: int, username: string, scope: string}
  */

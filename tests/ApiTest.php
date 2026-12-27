@@ -8,12 +8,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AppTestCase;
 use Tests\Support\Response;
 
-/** The JSON API follows the same stock and retry rules as the pages, with its own access rules. */
+/** What programs can read, and what they get when they cannot. */
 final class ApiTest extends AppTestCase
 {
     private const READ = 'demo-only-read-token';
-    private const ORDER = 'demo-only-order-token';
-    private const KEY = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
     /** @return array<string, array{string}> */
     public static function readPaths(): array
@@ -22,6 +20,7 @@ final class ApiTest extends AppTestCase
             'session' => ['/api/session.php'],
             'products' => ['/api/products.php'],
             'order' => ['/api/order.php?id=1'],
+            'proposal' => ['/api/proposals.php?id=1'],
         ];
     }
 
@@ -36,81 +35,13 @@ final class ApiTest extends AppTestCase
         self::assertSame(401, $this->signIn('demo-manager')->get('/api/products.php')->status);
     }
 
-    public function testReadTokenCannotPlaceOrders(): void
+    public function testOrderCanBeRead(): void
     {
         $product = $this->addProduct('T-1', 10);
-
-        $response = $this->api(self::READ, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
-
-        self::assertSame([403, 'forbidden'], $this->failure($response));
-        self::assertSame(10, $this->stockOf($product));
-    }
-
-    public function testRepeatedOrderReturnsTheFirstOne(): void
-    {
-        $product = $this->addProduct('T-1', 10);
-
-        $first = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
-        $again = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
-
-        self::assertSame([201, 201], [$first->status, $again->status]);
-        self::assertSame($first->body, $again->body);
-        self::assertSame(8, $this->stockOf($product));
-    }
-
-    public function testOrderIsRejectedWhenThePriceIsNotTheExpectedOne(): void
-    {
-        $product = $this->addProduct('T-1', 10);
-
-        $response = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 999), self::KEY);
-
-        self::assertSame([409, 'order_rejected'], $this->failure($response));
-        self::assertSame(10, $this->stockOf($product));
-        self::assertSame(0, $this->number('SELECT COUNT(*) FROM orders'));
-    }
-
-    public function testPricesThatChangeInOppositeDirectionsAreNoticed(): void
-    {
-        $up = $this->addProduct('T-1', 10);
-        $down = $this->addProduct('T-2', 10);
-        $order = [
-            'customer_ref' => 'PO-1',
-            'quantity' => [$up => 1, $down => 1],
-            'expected_unit_price_cents' => [$up => 1000, $down => 1000],
-        ];
-        db_run($this->db, 'UPDATE products SET price_cents = 1200 WHERE id = ?', [$up]);
-        db_run($this->db, 'UPDATE products SET price_cents = 800 WHERE id = ?', [$down]);
-
-        $response = $this->api(self::ORDER, '/api/orders.php', $order, self::KEY);
-
-        self::assertSame(0, $this->number('SELECT COUNT(*) FROM orders'));
-        self::assertSame([409, 'order_rejected'], $this->failure($response));
-    }
-
-    public function testInvalidOrdersAreRejected(): void
-    {
-        $product = $this->addProduct('T-1', 10);
-        $good = $this->order($product, 2, 1000);
-
-        $answers = [
-            $this->failure($this->api(self::ORDER, '/api/orders.php', $good, 'short')),
-            $this->failure($this->api(self::ORDER, '/api/orders.php', ['customer_ref' => ' '] + $good, self::KEY)),
-            $this->failure($this->api(self::ORDER, '/api/orders.php', $this->order($product, -2, 1000), self::KEY)),
-            $this->failure($this->api(self::ORDER, '/api/orders.php', [], self::KEY)),
-        ];
-
-        self::assertSame(
-            [[422, 'invalid_key'], [422, 'invalid_order'], [422, 'invalid_order'], [422, 'invalid_order']],
-            $answers
-        );
-        self::assertSame(10, $this->stockOf($product));
-    }
-
-    public function testPlacedOrderCanBeRead(): void
-    {
-        $product = $this->addProduct('T-1', 10);
-        $placed = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
-        $orderId = json_decode($placed->body, true)['order_id'];
+        $clerk = $this->signIn('demo-clerk');
+        $clerk->post('/order_new.php', ['customer_ref' => 'PO-1', 'quantity' => [$product => '2']]
+            + $clerk->hiddenFields('/order_new.php'));
+        $orderId = $this->number('SELECT MAX(id) FROM orders');
 
         $order = json_decode($this->api(self::READ, "/api/order.php?id=$orderId")->body, true)['order'];
 
@@ -129,24 +60,12 @@ final class ApiTest extends AppTestCase
 
     public function testUnexpectedFailureIsPlainJson(): void
     {
-        $product = $this->addProduct('T-1', 10);
-        $this->db->query("CREATE TRIGGER always_fail BEFORE INSERT ON order_items FOR EACH ROW
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'internal detail'");
+        $this->db->query('ALTER TABLE products RENAME TO products_gone');
 
-        $response = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 1, 1000), self::KEY);
+        $response = $this->api(self::READ, '/api/products.php');
 
         self::assertSame([500, 'internal_error'], $this->failure($response));
-        self::assertStringNotContainsString('internal detail', $response->body);
-    }
-
-    /** @return array<string, mixed> */
-    private function order(int $productId, int $quantity, int $unitPriceCents): array
-    {
-        return [
-            'customer_ref' => 'PO-1',
-            'quantity' => [$productId => $quantity],
-            'expected_unit_price_cents' => [$productId => $unitPriceCents],
-        ];
+        self::assertStringNotContainsString('products', $response->body);
     }
 
     /** @return array{int, string|null} */

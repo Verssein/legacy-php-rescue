@@ -30,6 +30,7 @@ function page_header(string $title): void
         <a href="/index.php">Inventory</a>
         <a href="/orders.php">Orders</a>
         <a href="/order_new.php">New order</a>
+        <a href="/proposals.php">Proposed orders</a>
     </nav>
     <span class="who"><?= h($user['username']) ?> (<?= h($user['role']) ?>) <a href="/logout.php">Sign out</a></span>
     <?php endif; ?>

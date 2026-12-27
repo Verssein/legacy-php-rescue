@@ -56,6 +56,9 @@ label { display: block; }
 input { display: block; width: 100%; padding: 8px; border: 1px solid #8793a0; font: inherit; }
 input.qty { display: inline-block; width: 88px; text-align: right; }
 button { padding: 8px 16px; border: 0; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #fff; color: var(--ink); border: 1px solid #8793a0; }
+.proposal { margin: 24px 0; padding: 0 16px 16px; border: 1px solid var(--line); }
+.proposal h2 { font-size: 18px; }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
 
 .error { padding: 12px; border-left: 4px solid var(--alert); background: #fbeceb; }

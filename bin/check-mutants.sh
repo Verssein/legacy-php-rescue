@@ -18,7 +18,8 @@ mutant() { # description, file, sed expression, test
     if (cd "$dir" && vendor/bin/phpunit --colors=never "tests/$4.php") >"$work/log" 2>&1; then
         echo "SURVIVED     $1" && exit 1
     fi
-    grep -q '^Tests: .*Failures: ' "$work/log" || { cat "$work/log"; exit 1; }
+    # "Never overlapped" is a real finding too: a request that should have waited for a lock did not.
+    grep -qE '^Tests: .*Failures: |requests never overlapped' "$work/log" || { cat "$work/log"; exit 1; }
     echo "caught       $1  ($4)"
 }
 
@@ -33,5 +34,10 @@ mutant "allow adjustments below zero" includes/inventory.php 's/ AND stock \+ \?
 mutant "new carrier key on every try" includes/freight.php 's/^( +)\$idempotencyKey$/\1"$idempotencyKey-$try"/' FreightTest
 mutant "use the order number as the carrier key" includes/orders.php 's/bin2hex\(random_bytes\(16\)\)/$orderId/' FreightTest
 mutant "retry shipments the carrier rejected" includes/freight.php 's/\$status < 500/$status < 400/' FreightTest
-mutant "let a read token place orders" includes/api.php "s/\\\$scope !== 'read' &&/false \&\&/" ApiTest
-mutant "ignore a changed price" includes/orders.php 's/if \(\$expectedPrices !== null/if (false/' ApiTest
+mutant "let a read token propose orders" includes/api.php "s/\\\$scope !== 'read' &&/false \&\&/" ProposalTest
+mutant "ignore a changed price" includes/orders.php 's/if \(\$expectedPrices !== null/if (false/' ProposalTest
+mutant "let anybody decide" includes/proposals.php 's/WHERE id = \? AND user_id = \?/WHERE id = ? AND ? IS NOT NULL/' ProposalTest
+mutant "ignore the expiry when deciding" includes/proposals.php "s/IF\(status = 'pending' AND expires_at <= NOW\(\), 'expired', status\)/status/" ProposalTest
+mutant "forget equal proposals" includes/proposals.php 's/if \(\$existing !== null\)/if (false)/' ProposalTest
+mutant "do not queue equal proposals" includes/proposals.php 's/FROM users WHERE id = \? FOR UPDATE/FROM users WHERE id = ?/' ProposalTest
+mutant "decide without locking the proposal" includes/proposals.php 's/AND user_id = \? FOR UPDATE/AND user_id = ?/' ProposalTest
