@@ -69,6 +69,21 @@ final class ApiTest extends AppTestCase
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM orders'));
     }
 
+    public function testPricesThatChangeInOppositeDirectionsAreNoticed(): void
+    {
+        $up = $this->addProduct('T-1', 10);
+        $down = $this->addProduct('T-2', 10);
+        $order = ['customer_ref' => 'PO-1', 'quantity' => [$up => 1, $down => 1], 'expected_total_cents' => 2000]
+            + ['expected_unit_price_cents' => [$up => 1000, $down => 1000]];
+        db_run($this->db, 'UPDATE products SET price_cents = 1200 WHERE id = ?', [$up]);
+        db_run($this->db, 'UPDATE products SET price_cents = 800 WHERE id = ?', [$down]);
+
+        $response = $this->api(self::ORDER, '/api/orders.php', $order, self::KEY);
+
+        self::assertSame(0, $this->number('SELECT COUNT(*) FROM orders'));
+        self::assertSame([409, 'order_rejected'], $this->failure($response));
+    }
+
     public function testInvalidOrdersAreRejected(): void
     {
         $product = $this->addProduct('T-1', 10);
