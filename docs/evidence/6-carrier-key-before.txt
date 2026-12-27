@@ -1,0 +1,26 @@
+$ vendor/bin/phpunit tests/FreightTest.php
+
+PHPUnit 12.5.51 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.6
+Configuration: phpunit.xml.dist
+
+....F.                                                              6 / 6 (100%)
+
+Time: 00:03.110, Memory: 14.00 MB
+
+Freight (Tests\Freight)
+ ✔ Shipment is booked and its tracking code shown
+ ✔ Busy carrier is retried until it answers
+ ✔ Lost answer does not book a second shipment
+ ✔ Carrier that stays down is reported and the order is kept
+ ✘ Order number reused after a database reset gets its own shipment
+   │
+   │ Failed asserting that two strings are not identical.
+   │
+   │ tests/FreightTest.php:60
+   │
+ ✔ Rejected shipment is not retried
+
+FAILURES!
+Tests: 6, Assertions: 25, Failures: 1.

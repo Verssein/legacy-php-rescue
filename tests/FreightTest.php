@@ -48,6 +48,18 @@ final class FreightTest extends AppTestCase
         self::assertStringContainsString('Book shipment', $page);
     }
 
+    public function testOrderNumberReusedAfterADatabaseResetGetsItsOwnShipment(): void
+    {
+        [$oldId] = $this->bookOrder('PO-OLD');
+        $oldCode = $this->trackingCodeOf($oldId);
+        setup_database($this->db);
+
+        [$newId] = $this->bookOrder('PO-NEW');
+
+        self::assertSame($oldId, $newId, 'The reset should have restarted the numbering.');
+        self::assertNotSame($oldCode, $this->trackingCodeOf($newId));
+    }
+
     public function testRejectedShipmentIsNotRetried(): void
     {
         [$orderId, $response] = $this->bookOrder('SANDBOX-REJECT');
