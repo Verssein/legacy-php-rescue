@@ -1,0 +1,32 @@
+# Local development only. The passwords below protect a disposable database
+# that is not published outside this Compose network.
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: local-only-root
+      MARIADB_DATABASE: rescue
+      MARIADB_USER: rescue
+      MARIADB_PASSWORD: local-only
+    volumes:
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_NAME: rescue
+      DB_USER: rescue
+      DB_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
