@@ -29,6 +29,7 @@ jobs:
         run: |
           docker compose exec -T app php --version
           docker compose exec -T db mariadbd --version
+          docker image inspect --format '{{join .RepoDigests " "}}' mariadb:10.11
 
       - name: Code style
         run: docker compose exec -T app composer lint

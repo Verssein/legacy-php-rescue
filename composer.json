@@ -8,6 +8,8 @@
         "ext-mysqli": "*"
     },
     "require-dev": {
+        "ext-pcntl": "*",
+        "ext-posix": "*",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12.5",
         "squizlabs/php_codesniffer": "^3.13"

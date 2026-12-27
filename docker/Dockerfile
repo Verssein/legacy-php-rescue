@@ -1,6 +1,7 @@
 FROM php:8.3-apache
 
-RUN docker-php-ext-install mysqli \
+# pcntl is only used by the test harness.
+RUN docker-php-ext-install mysqli pcntl \
     && apt-get update \
     && apt-get install -y --no-install-recommends git unzip \
     && rm -rf /var/lib/apt/lists/* \
