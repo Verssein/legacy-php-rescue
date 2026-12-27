@@ -56,6 +56,18 @@ abstract class AppTestCase extends TestCase
         return new Browser((string) self::$app?->url);
     }
 
+    /** @param array<string, mixed>|null $body */
+    protected function api(string $token, string $path, ?array $body = null, string $key = ''): Response
+    {
+        $request = $this->anonymous()->request($path);
+        curl_setopt($request, CURLOPT_HTTPHEADER, ["Authorization: Bearer $token", "Idempotency-Key: $key"]);
+        if ($body !== null) {
+            curl_setopt($request, CURLOPT_POSTFIELDS, (string) json_encode($body));
+        }
+
+        return Browser::execute($request);
+    }
+
     protected function addProduct(string $sku, int $stock): int
     {
         db_run($this->db, 'INSERT INTO products (sku, name, price_cents, stock) VALUES (?, ?, 1000, ?)', [
