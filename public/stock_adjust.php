@@ -1,0 +1,32 @@
+<?php
+
+require __DIR__ . '/../includes/bootstrap.php';
+
+/** @var mysqli $db */
+
+$user = require_login();
+
+$product = db_one($db, 'SELECT id, sku, name, stock FROM products WHERE id = ?', [(int) ($_REQUEST['id'] ?? 0)]);
+if ($product === null) {
+    render_error(404, 'Product not found.');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf();
+    adjust_stock($db, $user['id'], $product['id'], (int) ($_POST['delta'] ?? 0), (string) ($_POST['reason'] ?? ''));
+    header('Location: /index.php', true, 303);
+    exit;
+}
+
+page_header('Adjust stock');
+?>
+<p><?= h($product['sku']) ?>, <?= h($product['name']) ?>. In stock: <strong><?= h($product['stock']) ?></strong>.</p>
+<form method="post" class="stack">
+    <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+    <input type="hidden" name="id" value="<?= h($product['id']) ?>">
+    <label>Change (use a minus sign to remove units) <input type="number" name="delta" required></label>
+    <label>Reason <input name="reason" maxlength="120" required></label>
+    <button>Save adjustment</button>
+</form>
+<?php
+page_footer();
