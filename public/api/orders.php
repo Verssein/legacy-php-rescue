@@ -14,12 +14,12 @@ if (preg_match('/\A[0-9a-f]{32}\z/', $attemptKey) !== 1) {
 $body = json_decode((string) file_get_contents('php://input'), true);
 $customerRef = parse_text($body['customer_ref'] ?? null, 60);
 $lines = parse_order_lines($body['quantity'] ?? null);
-$expectedTotal = parse_int($body['expected_total_cents'] ?? null, 0, PHP_INT_MAX);
-if ($customerRef === null || $lines === null || $expectedTotal === null) {
-    api_error(422, 'invalid_order', 'Send customer_ref, quantity by product id and expected_total_cents.');
+$expectedPrices = $body['expected_unit_price_cents'] ?? null;
+if ($customerRef === null || $lines === null || !is_array($expectedPrices)) {
+    api_error(422, 'invalid_order', 'Send customer_ref, quantity and expected_unit_price_cents by product id.');
 }
 
-$result = create_order($db, $caller['user_id'], $customerRef, $lines, $attemptKey, $expectedTotal);
+$result = create_order($db, $caller['user_id'], $customerRef, $lines, $attemptKey, $expectedPrices);
 if ($result['error'] !== null) {
     api_error(409, 'order_rejected', $result['error']);
 }

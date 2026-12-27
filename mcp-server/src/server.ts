@@ -83,18 +83,20 @@ export function createServer({ shop, session, plans, audit }: Dependencies): Mcp
       answer(async () => {
         const products = new Map((await shop.products()).map((product) => [product.sku, product]));
         const quantityByProductId: Record<string, number> = {};
+        const unitPriceByProductId: Record<string, number> = {};
         const planned = lines.map(({ sku, quantity }) => {
           const product = products.get(sku);
           if (product === undefined) throw new Refused(`There is no product with SKU ${JSON.stringify(sku)}.`);
           if (product.id in quantityByProductId) throw new Refused(`${sku} appears twice. Use one line per product.`);
           if (product.stock < quantity) throw new Refused(`Only ${product.stock} of ${sku} in stock.`);
           quantityByProductId[product.id] = quantity;
+          unitPriceByProductId[product.id] = product.price_cents;
           return { sku, name: product.name, quantity, unitPriceCents: product.price_cents };
         });
-        const expectedTotalCents = planned.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
-        const plan = plans.add({ customerRef: customer_ref, quantityByProductId, expectedTotalCents, lines: planned });
-        audit('order_prepared', { plan: plan.id, total_cents: expectedTotalCents });
-        return { plan_id: plan.id, total: money(expectedTotalCents), expires_in_minutes: 10 };
+        const totalCents = planned.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
+        const plan = plans.add({ customerRef: customer_ref, quantityByProductId, unitPriceByProductId, totalCents, lines: planned });
+        audit('order_prepared', { plan: plan.id, total_cents: totalCents });
+        return { plan_id: plan.id, total: money(totalCents), expires_in_minutes: 10 };
       }),
   );
 
@@ -139,11 +141,11 @@ export function createServer({ shop, session, plans, audit }: Dependencies): Mcp
       }
 
       return answer(async () => {
-        if (!plan.approved) audit('order_approved', { plan: plan.id, total_cents: plan.expectedTotalCents });
+        if (!plan.approved) audit('order_approved', { plan: plan.id, total_cents: plan.totalCents });
         plan.approved = true;
         const orderId = await shop.placeOrder(plan.id, plan);
         audit('order_placed', { plan: plan.id, order: orderId });
-        return { order_id: orderId, total: money(plan.expectedTotalCents) };
+        return { order_id: orderId, total: money(plan.totalCents) };
       });
     },
   );

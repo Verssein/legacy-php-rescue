@@ -19,7 +19,7 @@ export function money(cents: number): string {
 export function approvalQuestion(plan: Plan, username: string): string {
   return [
     `Place this order as ${oneLine(username)}?`,
-    `Total: ${money(plan.expectedTotalCents)}`,
+    `Total: ${money(plan.totalCents)}`,
     ...plan.lines.map(
       (line) =>
         `${line.quantity} x ${oneLine(line.sku)} (${oneLine(line.name)}) at ${money(line.unitPriceCents)}`,

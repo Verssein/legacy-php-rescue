@@ -28,7 +28,7 @@ export type Product = z.infer<typeof products>['products'][number];
 export interface NewOrder {
   customerRef: string;
   quantityByProductId: Record<string, number>;
-  expectedTotalCents: number;
+  unitPriceByProductId: Record<string, number>;
 }
 
 /** The application answered, and the answer was no. Its message is safe to show. */
@@ -66,7 +66,7 @@ export class Shop {
       body: JSON.stringify({
         customer_ref: newOrder.customerRef,
         quantity: newOrder.quantityByProductId,
-        expected_total_cents: newOrder.expectedTotalCents,
+        expected_unit_price_cents: newOrder.unitPriceByProductId,
       }),
     });
     return answer.order_id;

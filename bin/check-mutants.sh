@@ -34,4 +34,4 @@ mutant "new carrier key on every try" includes/freight.php 's/^( +)\$idempotency
 mutant "use the order number as the carrier key" includes/orders.php 's/bin2hex\(random_bytes\(16\)\)/$orderId/' FreightTest
 mutant "retry shipments the carrier rejected" includes/freight.php 's/\$status < 500/$status < 400/' FreightTest
 mutant "let a read token place orders" includes/api.php "s/\\\$scope !== 'read' &&/false \&\&/" ApiTest
-mutant "ignore a changed price" includes/orders.php 's/\$totalCents !== \$expectedTotalCents/false/' ApiTest
+mutant "ignore a changed price" includes/orders.php 's/if \(\$expectedPrices !== null/if (false/' ApiTest

@@ -9,9 +9,10 @@ const MYSQL_DEADLOCK = 1213;
  * Calling it again with the same key returns the order that the first call created. The key is only used up
  * by an order that is stored: after a rejection the same form can be corrected and sent again.
  *
- * With $expectedTotalCents, the order is rejected if prices have changed since the caller saw them.
+ * With $expectedPrices, the order is rejected if any price has changed since the caller saw it.
  *
  * @param array<int, int> $lines product id => quantity
+ * @param array<int, int>|null $expectedPrices product id => unit price in cents
  * @return array{order_id: int|null, error: string|null}
  */
 function create_order(
@@ -20,7 +21,7 @@ function create_order(
     string $customerRef,
     array $lines,
     string $attemptKey,
-    ?int $expectedTotalCents = null
+    ?array $expectedPrices = null
 ): array {
     // Every request locks products in the same order, so two orders cannot wait for each other.
     ksort($lines);
@@ -29,7 +30,7 @@ function create_order(
     for ($try = 1;; $try++) {
         $db->begin_transaction();
         try {
-            $result = write_order($db, $userId, $customerRef, $lines, $attemptKey, $attemptHash, $expectedTotalCents);
+            $result = write_order($db, $userId, $customerRef, $lines, $attemptKey, $attemptHash, $expectedPrices);
             $result['error'] === null ? $db->commit() : $db->rollback();
 
             return $result;
@@ -71,6 +72,7 @@ function find_attempt(mysqli $db, int $userId, string $attemptKey, string $attem
  * Must run inside a transaction: on an error the caller rolls back what was already written.
  *
  * @param array<int, int> $lines product id => quantity
+ * @param array<int, int>|null $expectedPrices product id => unit price in cents
  * @return array{order_id: int|null, error: string|null}
  */
 function write_order(
@@ -80,7 +82,7 @@ function write_order(
     array $lines,
     string $attemptKey,
     string $attemptHash,
-    ?int $expectedTotalCents
+    ?array $expectedPrices
 ): array {
     db_run($db, 'INSERT INTO orders (user_id, customer_ref, attempt_key, attempt_hash) VALUES (?, ?, ?, ?)', [
         $userId,
@@ -89,7 +91,6 @@ function write_order(
         $attemptHash,
     ]);
     $orderId = (int) $db->insert_id;
-    $totalCents = 0;
 
     foreach ($lines as $productId => $quantity) {
         $product = db_one($db, 'SELECT name, stock, price_cents FROM products WHERE id = ? FOR UPDATE', [
@@ -97,6 +98,9 @@ function write_order(
         ]);
         if ($product === null) {
             return ['order_id' => null, 'error' => 'Unknown product.'];
+        }
+        if ($expectedPrices !== null && $product['price_cents'] !== ($expectedPrices[$productId] ?? null)) {
+            return ['order_id' => null, 'error' => 'The price of ' . $product['name'] . ' has changed.'];
         }
         if ($product['stock'] < $quantity) {
             return ['order_id' => null, 'error' => 'Not enough stock for ' . $product['name'] . '.'];
@@ -107,10 +111,6 @@ function write_order(
             [$orderId, $productId, $quantity, $product['price_cents']]
         );
         db_run($db, 'UPDATE products SET stock = stock - ? WHERE id = ?', [$quantity, $productId]);
-        $totalCents += $quantity * $product['price_cents'];
-    }
-    if ($expectedTotalCents !== null && $totalCents !== $expectedTotalCents) {
-        return ['order_id' => null, 'error' => 'Prices have changed since this order was prepared.'];
     }
 
     return ['order_id' => $orderId, 'error' => null];

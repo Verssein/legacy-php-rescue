@@ -40,7 +40,7 @@ final class ApiTest extends AppTestCase
     {
         $product = $this->addProduct('T-1', 10);
 
-        $response = $this->api(self::READ, '/api/orders.php', $this->order($product, 2, 2000), self::KEY);
+        $response = $this->api(self::READ, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
 
         self::assertSame([403, 'forbidden'], $this->failure($response));
         self::assertSame(10, $this->stockOf($product));
@@ -50,8 +50,8 @@ final class ApiTest extends AppTestCase
     {
         $product = $this->addProduct('T-1', 10);
 
-        $first = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 2000), self::KEY);
-        $again = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 2000), self::KEY);
+        $first = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
+        $again = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
 
         self::assertSame([201, 201], [$first->status, $again->status]);
         self::assertSame($first->body, $again->body);
@@ -62,7 +62,7 @@ final class ApiTest extends AppTestCase
     {
         $product = $this->addProduct('T-1', 10);
 
-        $response = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1999), self::KEY);
+        $response = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 999), self::KEY);
 
         self::assertSame([409, 'order_rejected'], $this->failure($response));
         self::assertSame(10, $this->stockOf($product));
@@ -73,8 +73,11 @@ final class ApiTest extends AppTestCase
     {
         $up = $this->addProduct('T-1', 10);
         $down = $this->addProduct('T-2', 10);
-        $order = ['customer_ref' => 'PO-1', 'quantity' => [$up => 1, $down => 1], 'expected_total_cents' => 2000]
-            + ['expected_unit_price_cents' => [$up => 1000, $down => 1000]];
+        $order = [
+            'customer_ref' => 'PO-1',
+            'quantity' => [$up => 1, $down => 1],
+            'expected_unit_price_cents' => [$up => 1000, $down => 1000],
+        ];
         db_run($this->db, 'UPDATE products SET price_cents = 1200 WHERE id = ?', [$up]);
         db_run($this->db, 'UPDATE products SET price_cents = 800 WHERE id = ?', [$down]);
 
@@ -87,12 +90,12 @@ final class ApiTest extends AppTestCase
     public function testInvalidOrdersAreRejected(): void
     {
         $product = $this->addProduct('T-1', 10);
-        $good = $this->order($product, 2, 2000);
+        $good = $this->order($product, 2, 1000);
 
         $answers = [
             $this->failure($this->api(self::ORDER, '/api/orders.php', $good, 'short')),
             $this->failure($this->api(self::ORDER, '/api/orders.php', ['customer_ref' => ' '] + $good, self::KEY)),
-            $this->failure($this->api(self::ORDER, '/api/orders.php', $this->order($product, -2, 2000), self::KEY)),
+            $this->failure($this->api(self::ORDER, '/api/orders.php', $this->order($product, -2, 1000), self::KEY)),
             $this->failure($this->api(self::ORDER, '/api/orders.php', [], self::KEY)),
         ];
 
@@ -106,7 +109,7 @@ final class ApiTest extends AppTestCase
     public function testPlacedOrderCanBeRead(): void
     {
         $product = $this->addProduct('T-1', 10);
-        $placed = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 2000), self::KEY);
+        $placed = $this->api(self::ORDER, '/api/orders.php', $this->order($product, 2, 1000), self::KEY);
         $orderId = json_decode($placed->body, true)['order_id'];
 
         $order = json_decode($this->api(self::READ, "/api/order.php?id=$orderId")->body, true)['order'];
@@ -137,12 +140,12 @@ final class ApiTest extends AppTestCase
     }
 
     /** @return array<string, mixed> */
-    private function order(int $productId, int $quantity, int $totalCents): array
+    private function order(int $productId, int $quantity, int $unitPriceCents): array
     {
         return [
             'customer_ref' => 'PO-1',
             'quantity' => [$productId => $quantity],
-            'expected_total_cents' => $totalCents,
+            'expected_unit_price_cents' => [$productId => $unitPriceCents],
         ];
     }
 

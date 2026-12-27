@@ -6,6 +6,7 @@ export interface Plan extends NewOrder {
   /** Also the idempotency key of the order, so placing one plan twice cannot create two orders. */
   readonly id: string;
   readonly lines: readonly { sku: string; name: string; quantity: number; unitPriceCents: number }[];
+  readonly totalCents: number;
   readonly expiresAt: number;
   approved: boolean;
 }

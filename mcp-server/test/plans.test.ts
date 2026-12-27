@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Plans } from '../src/plans.ts';
 
-const contents = { customerRef: 'PO-1', quantityByProductId: { 1: 1 }, expectedTotalCents: 100, lines: [] };
+const contents = { customerRef: 'PO-1', quantityByProductId: { 1: 1 }, unitPriceByProductId: { 1: 100 }, totalCents: 100, lines: [] };
 
 test('a plan can be used for ten minutes and not a moment longer', () => {
   let now = 0;
