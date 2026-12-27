@@ -1,0 +1,30 @@
+$ vendor/bin/phpunit tests/OrderRetryTest.php
+
+PHPUnit 12.5.51 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.6
+Configuration: phpunit.xml.dist
+
+F                                                                   1 / 1 (100%)
+
+Time: 00:00.117, Memory: 14.00 MB
+
+Order Retry (Tests\OrderRetry)
+ ✘ Resending the same form creates one order and deducts once
+   │
+   │ Failed asserting that two arrays are identical.
+   │ --- Expected
+   │ +++ Actual
+   │ @@ @@
+   │  Array &0 [
+   │ -    'stock' => 7,
+   │ -    'orders' => 1,
+   │ +    'stock' => 4,
+   │ +    'orders' => 2,
+   │  ]
+   │
+   │ tests/OrderRetryTest.php:22
+   │
+
+FAILURES!
+Tests: 1, Assertions: 2, Failures: 1.

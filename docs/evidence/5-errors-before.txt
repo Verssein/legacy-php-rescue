@@ -1,0 +1,21 @@
+$ vendor/bin/phpunit tests/ErrorHandlingTest.php
+
+PHPUnit 12.5.51 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.6
+Configuration: phpunit.xml.dist
+
+F                                                                   1 / 1 (100%)
+
+Time: 00:00.211, Memory: 14.00 MB
+
+Error Handling (Tests\ErrorHandling)
+ ✘ Unexpected failure shows a plain message without internals
+   │
+   │ Failed asserting that 200 is identical to 500.
+   │
+   │ tests/ErrorHandlingTest.php:22
+   │
+
+FAILURES!
+Tests: 1, Assertions: 2, Failures: 1.
