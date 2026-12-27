@@ -37,3 +37,11 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     command: ["php", "-S", "0.0.0.0:8090", "mock-provider/index.php"]
+
+  # Not started by "docker compose up": an MCP client starts it and talks to it over standard input and output.
+  mcp:
+    profiles: ["mcp"]
+    build: mcp-server
+    environment:
+      SHOP_URL: http://app
+      SHOP_TOKEN: demo-only-propose-token

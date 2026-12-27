@@ -83,7 +83,7 @@ final class Browser
         return $curl;
     }
 
-    private static function execute(CurlHandle $request): Response
+    public static function execute(CurlHandle $request): Response
     {
         curl_exec($request);
 

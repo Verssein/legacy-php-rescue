@@ -61,8 +61,10 @@ function find_attempt(mysqli $db, int $userId, string $attemptKey, string $attem
 
 /**
  * Must run inside a transaction: on an error the caller rolls back what was already written.
+ * With $expectedPrices, the order is rejected if any price has changed since a person saw it.
  *
  * @param array<int, int> $lines product id => quantity
+ * @param array<int, int>|null $expectedPrices product id => unit price in cents
  * @return array{order_id: int|null, error: string|null}
  */
 function write_order(
@@ -71,7 +73,8 @@ function write_order(
     string $customerRef,
     array $lines,
     string $attemptKey,
-    string $attemptHash
+    string $attemptHash,
+    ?array $expectedPrices = null
 ): array {
     db_run($db, 'INSERT INTO orders (user_id, customer_ref, attempt_key, attempt_hash) VALUES (?, ?, ?, ?)', [
         $userId,
@@ -87,6 +90,9 @@ function write_order(
         ]);
         if ($product === null) {
             return ['order_id' => null, 'error' => 'Unknown product.'];
+        }
+        if ($expectedPrices !== null && $product['price_cents'] !== ($expectedPrices[$productId] ?? null)) {
+            return ['order_id' => null, 'error' => 'The price of ' . $product['name'] . ' has changed.'];
         }
         if ($product['stock'] < $quantity) {
             return ['order_id' => null, 'error' => 'Not enough stock for ' . $product['name'] . '.'];

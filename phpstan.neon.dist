@@ -1,5 +1,7 @@
 parameters:
     level: 8
+    # Calling the same page or API twice can give two different answers.
+    rememberPossiblyImpureFunctionValues: false
     paths:
         - bin
         - includes

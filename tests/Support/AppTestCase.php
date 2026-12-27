@@ -21,11 +21,11 @@ abstract class AppTestCase extends TestCase
     {
         $this->db = db_connect();
         setup_database($this->db);
-        self::$carrier ??= new PhpServer(__DIR__ . '/../../mock-provider/index.php', [
+        $carrier = self::$carrier ??= new PhpServer(__DIR__ . '/../../mock-provider/index.php', [
             'MOCK_STATE_FILE' => self::carrierStateFile(),
         ]);
         file_put_contents(self::carrierStateFile(), '');
-        self::$app ??= new PhpServer(__DIR__ . '/../../public', ['FREIGHT_URL' => self::$carrier->url]);
+        self::$app ??= new PhpServer(__DIR__ . '/../../public', ['FREIGHT_URL' => $carrier->url]);
     }
 
     private static function carrierStateFile(): string
@@ -54,6 +54,18 @@ abstract class AppTestCase extends TestCase
     protected function anonymous(): Browser
     {
         return new Browser((string) self::$app?->url);
+    }
+
+    /** @param array<string, mixed>|null $body */
+    protected function api(string $token, string $path, ?array $body = null, string $key = ''): Response
+    {
+        $request = $this->anonymous()->request($path);
+        curl_setopt($request, CURLOPT_HTTPHEADER, ["Authorization: Bearer $token", "Idempotency-Key: $key"]);
+        if ($body !== null) {
+            curl_setopt($request, CURLOPT_POSTFIELDS, (string) json_encode($body));
+        }
+
+        return Browser::execute($request);
     }
 
     protected function addProduct(string $sku, int $stock): int
