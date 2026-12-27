@@ -7,59 +7,79 @@ import { Shop } from '../src/shop.ts';
 
 export const SHOP_URL = process.env['SHOP_URL'] ?? 'http://127.0.0.1:8080';
 export const READ_TOKEN = 'demo-only-read-token';
-export const ORDER_TOKEN = 'demo-only-order-token';
-export const shop = new Shop(SHOP_URL, ORDER_TOKEN);
+export const PROPOSE_TOKEN = 'demo-only-propose-token';
+export const shop = new Shop(SHOP_URL, PROPOSE_TOKEN);
 
 export type Era = '2025-11-25' | '2026-07-28';
-export type Person = (question: string) => { action: 'accept' | 'decline' | 'cancel'; content?: { approve: boolean } };
-
-export const approves: Person = () => ({ action: 'accept', content: { approve: true } });
-export const declines: Person = () => ({ action: 'decline' });
 
 export interface Agent {
   client: Client;
-  /** Every question that reached the person, in order. */
-  questions: string[];
   call(tool: string, args: Record<string, unknown>): Promise<{ ok: boolean; text: string; data: Record<string, any> }>;
 }
 
 export async function connect(
   t: TestContext,
-  options: { person?: Person; token?: string; era?: Era; env?: Record<string, string> },
+  { token = PROPOSE_TOKEN, era = '2026-07-28', url = SHOP_URL }: { token?: string; era?: Era; url?: string } = {},
 ): Promise<Agent> {
-  const { person, token = ORDER_TOKEN, era = '2026-07-28', env = {} } = options;
-  const questions: string[] = [];
   const client = new Client(
     { name: 'test-agent', version: '1.0.0' },
-    {
-      capabilities: person === undefined ? {} : { elicitation: { form: {} } },
-      versionNegotiation: { mode: era === '2026-07-28' ? { pin: era } : 'legacy' },
-    },
+    { versionNegotiation: { mode: era === '2026-07-28' ? { pin: era } : 'legacy' } },
   );
-  if (person !== undefined) {
-    client.setRequestHandler('elicitation/create', (request) => {
-      questions.push(request.params.message);
-      return person(request.params.message);
-    });
-  }
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
       args: [fileURLToPath(new URL('../src/index.ts', import.meta.url))],
-      env: { PATH: process.env['PATH'] ?? '', SHOP_URL, SHOP_TOKEN: token, ...env },
+      env: { PATH: process.env['PATH'] ?? '', SHOP_URL: url, SHOP_TOKEN: token },
       stderr: 'ignore',
     }),
   );
   t.after(() => client.close());
   return {
     client,
-    questions,
     async call(tool, args) {
       const result = await client.callTool({ name: tool, arguments: args });
       const text = result.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
       return { ok: result.isError !== true, text, data: (result.structuredContent ?? {}) as Record<string, any> };
     },
   };
+}
+
+/** The person at the website, with their own password. The agent never has access to this. */
+export class Person {
+  #cookie = '';
+
+  static async signIn(username = 'demo-clerk'): Promise<Person> {
+    const person = new Person();
+    await person.#send('/login.php', { username, password: 'demo-only', csrf: field(await person.page('/login.php'), 'csrf') });
+    return person;
+  }
+
+  async page(path: string): Promise<string> {
+    return (await this.#send(path)).text();
+  }
+
+  async decide(proposalId: string, decision: 'approve' | 'decline'): Promise<void> {
+    const csrf = field(await this.page('/order_new.php'), 'csrf');
+    const response = await this.#send('/proposals.php', { id: proposalId, decision, csrf });
+    if (response.status !== 303) throw new Error(`Deciding ended with status ${response.status}.`);
+  }
+
+  async #send(path: string, form?: Record<string, string>): Promise<Response> {
+    const response = await fetch(SHOP_URL + path, {
+      headers: { Cookie: this.#cookie },
+      redirect: 'manual',
+      ...(form === undefined ? {} : { method: 'POST', body: new URLSearchParams(form) }),
+    });
+    const cookie = response.headers.getSetCookie().at(-1);
+    if (cookie !== undefined) this.#cookie = cookie.split(';')[0] ?? '';
+    return response;
+  }
+}
+
+function field(page: string, name: string): string {
+  const value = new RegExp(`name="${name}" value="([^"]*)"`).exec(page)?.[1];
+  if (value === undefined) throw new Error(`The page has no field ${name}.`);
+  return value;
 }
 
 export async function stockOf(sku: string): Promise<number> {

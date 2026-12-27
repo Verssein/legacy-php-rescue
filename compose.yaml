@@ -44,4 +44,4 @@ services:
     build: mcp-server
     environment:
       SHOP_URL: http://app
-      SHOP_TOKEN: demo-only-order-token
+      SHOP_TOKEN: demo-only-propose-token

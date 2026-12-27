@@ -1,7 +1,7 @@
 /** Client for the PHP application's JSON API. The rules live there; nothing here decides about stock. */
 import * as z from 'zod';
 
-const session = z.object({ username: z.string(), scope: z.enum(['read', 'order']) });
+const session = z.object({ username: z.string(), scope: z.enum(['read', 'propose']) });
 const products = z.object({
   products: z.array(
     z.object({ id: z.int(), sku: z.string(), name: z.string(), price_cents: z.int(), stock: z.int() }),
@@ -19,23 +19,24 @@ const order = z.object({
     ),
   }),
 });
-const placed = z.object({ order_id: z.int() });
+const proposal = z.object({
+  proposal: z.object({
+    id: z.string(),
+    status: z.enum(['pending', 'approved', 'declined', 'expired']),
+    total_cents: z.int(),
+    order_id: z.int().nullable(),
+    approval_url: z.string(),
+  }),
+});
 const failure = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
 export type Session = z.infer<typeof session>;
 export type Product = z.infer<typeof products>['products'][number];
 
-export interface NewOrder {
-  customerRef: string;
-  quantityByProductId: Record<string, number>;
-  unitPriceByProductId: Record<string, number>;
-}
+export type Proposal = z.infer<typeof proposal>['proposal'];
 
 /** The application answered, and the answer was no. Its message is safe to show. */
 export class Refused extends Error {}
-
-/** There was no usable answer, so the request may or may not have taken effect. */
-export class NoAnswer extends Error {}
 
 export class Shop {
   readonly #url: string;
@@ -58,18 +59,14 @@ export class Shop {
     return (await this.#call(order, `/api/order.php?id=${id}`)).order;
   }
 
-  /** Safe to repeat with the same key: the application returns the order that the first call created. */
-  async placeOrder(key: string, newOrder: NewOrder): Promise<number> {
-    const answer = await this.#call(placed, '/api/orders.php', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body: JSON.stringify({
-        customer_ref: newOrder.customerRef,
-        quantity: newOrder.quantityByProductId,
-        expected_unit_price_cents: newOrder.unitPriceByProductId,
-      }),
-    });
-    return answer.order_id;
+  /** Safe to repeat: the application recognises an equal proposal and returns the one it already has. */
+  async propose(customerRef: string, lines: { sku: string; quantity: number }[]): Promise<Proposal> {
+    const body = JSON.stringify({ customer_ref: customerRef, lines });
+    return (await this.#call(proposal, '/api/proposals.php', { method: 'POST', body })).proposal;
+  }
+
+  async proposal(id: string): Promise<Proposal> {
+    return (await this.#call(proposal, `/api/proposals.php?id=${encodeURIComponent(id)}`)).proposal;
   }
 
   async #call<T>(schema: z.ZodType<T>, path: string, init: RequestInit = {}): Promise<T> {
@@ -85,14 +82,14 @@ export class Shop {
       status = response.status;
       body = await response.json();
     } catch (cause) {
-      throw new NoAnswer('The shop application did not answer.', { cause });
+      throw new Error('The shop application did not answer.', { cause });
     }
     if (status >= 400 && status < 500) {
       throw new Refused(failure.safeParse(body).data?.error.message ?? `The shop refused with status ${status}.`);
     }
     const parsed = schema.safeParse(body);
     if (status >= 500 || !parsed.success) {
-      throw new NoAnswer(`The shop application failed with status ${status}.`);
+      throw new Error(`The shop application failed with status ${status}.`);
     }
     return parsed.data;
   }

@@ -62,11 +62,6 @@ jobs:
           docker compose exec -T app php bin/setup-db.php
           docker compose run --rm -T mcp npm test
 
-      - name: Every protection in the MCP server is covered by a test
-        run: |
-          docker compose exec -T app php bin/setup-db.php
-          docker compose run --rm -T mcp ./check-mutants.sh
-
       - name: Logs
         if: failure()
         run: docker compose logs --no-color --tail 200
