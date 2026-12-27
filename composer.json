@@ -12,6 +12,11 @@
         "phpunit/phpunit": "^12.5",
         "squizlabs/php_codesniffer": "^3.13"
     },
+    "scripts": {
+        "lint": "phpcs -q",
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+        "test": "phpunit --colors=never --testdox"
+    },
     "config": {
         "sort-packages": true
     }
