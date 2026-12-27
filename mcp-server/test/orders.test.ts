@@ -151,6 +151,20 @@ test('an answer lost on the network does not lead to a second order', async (t) 
   assert.equal(agent.questions.length, 1, 'the approval still holds');
 });
 
+test('a server restart after a lost answer does not lead to a second order', async (t) => {
+  const before = await stockOf(SKU);
+  const proxy = await proxyThatLosesTheFirstOrderAnswer(t);
+  const first = await connect(t, { person: approves, env: { SHOP_URL: proxy.url } });
+  await first.call('place_order', { plan_id: await prepare(first, 'PO-RESTART') });
+  await first.client.close();
+
+  // The agent only knows that it got no answer, so it does the same again with a new server.
+  const second = await connect(t, { person: approves });
+  await second.call('place_order', { plan_id: await prepare(second, 'PO-RESTART') });
+
+  assert.equal(await stockOf(SKU), before - 1);
+});
+
 test('an approved order is not placed when the approval cannot be recorded', async (t) => {
   const file = join(await mkdtemp(join(tmpdir(), 'audit-')), 'audit.jsonl');
   const agent = await connect(t, { person: approves, env: { AUDIT_LOG: file } });

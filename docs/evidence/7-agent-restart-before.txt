@@ -1,0 +1,28 @@
+$ npm test
+✖ a server restart after a lost answer does not lead to a second order (1082.982209ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 15
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8281.951033
+✖ failing tests:
+test at test/orders.test.ts:154:1
+✖ a server restart after a lost answer does not lead to a second order (1082.982209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  109 !== 110
+  
+      at TestContext.<anonymous> (mcp-server/test/orders.test.ts:165:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async Test.run (node:internal/test_runner/test:1054:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 109,
+    expected: 110,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
