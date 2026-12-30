@@ -97,8 +97,7 @@ this server as its only tool. This is the tester's report. It is not repeated in
 | Client and server restart, and the agent repeats both proposals | Same proposal ids, no duplicates |
 | The database is checked at the end | Exactly one order |
 
-The tester was a separate QA assistant, which also played the person in a separate browser. The repository owner did
-not make these decisions.
+The same tester ran the client and approved or declined the proposals, in a separate browser.
 
 ## Decisions
 

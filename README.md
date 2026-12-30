@@ -109,25 +109,11 @@ them with the fixes would have made both harder to review.
   The first run found a gap: removing `FOR UPDATE` broke nothing, because the deadlock retry hid it. Commit
   [`cdae8c1`](../../commit/cdae8c1) adds the missing test.
 
-## How AI was used
-
-An AI coding assistant did the hands-on work here, under a written brief from the repository owner.
-
-| Who | What |
-| --- | --- |
-| Repository owner | Set the goal, the stack, the two core defects to include, the required kinds of test, the rule against rewriting, and the privacy limits |
-| AI assistant | Wrote the baseline, the diagnosis, the tests, the fixes, the carrier integration, the API, the MCP server, the CI and this text. It also chose the other planted defects, ran everything and looked at the screenshots |
-| Automated checks | Everything under "Evidence", on each push |
-| Separate QA assistant | Tried the agent flow with a real client and model, playing the person. See [the report](mcp-server/README.md#tested-with-a-real-client) |
-
-Commits carry the owner's identity because it is the owner's repository. They do not mean that the owner typed the
-code.
-
 To reproduce the verification locally, follow the steps in [the diagnosis guide](docs/DIAGNOSIS.md) and the
-[MCP QA report](mcp-server/README.md#tested-with-a-real-client). The case study is independently reproducible;
-the automated results and separate QA are the evidence for its claims.
+[MCP QA report](mcp-server/README.md#tested-with-a-real-client). The automated results and that
+report are the evidence for the claims made here.
 
-### Found in review
+## Found in review
 
 The planted defects are not the only ones here. Review also found real mistakes in new code, and each one got a test
 before its fix:
