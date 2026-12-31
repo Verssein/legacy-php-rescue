@@ -132,3 +132,7 @@ before its fix:
   application itself does not notice.
 - There is no rate limit on sign-in, no HTTPS and no carrier authentication. This is a local demo, not a deployment.
 - On a live database, the migrations would need a rollout plan. Here they run on an empty one.
+
+## License
+
+[MIT](LICENSE)
